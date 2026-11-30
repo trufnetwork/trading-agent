@@ -145,9 +145,25 @@ def main():
     rows = []
     for b in books:
         d = decode(b["c"])
-        th = [float(x) for x in d["thresholds"]]
-        lo, hi = (None, th[0]) if d["type"] == "below" else \
-                 (th[0], None) if d["type"] == "above" else (th[0], th[1])
+        # An open tail is an empty string. value_in_range_v2 ("range") and
+        # index change ladders both use them.
+        th = [None if str(x).strip() == "" else float(x) for x in d["thresholds"]]
+        t = d["type"]
+        if t in ("below", "above") and len(th) == 1 and th[0] is not None:
+            lo, hi = (None, th[0]) if t == "below" else (th[0], None)
+        elif t in ("between", "range") and len(th) == 2 and th != [None, None]:
+            lo, hi = th
+        else:
+            # Never price what the decoder could not read. An old helper reads
+            # every _v2 action as type "unknown" with no thresholds, and an
+            # empty band would count as true for every value.
+            sys.exit(f"CANNOT PRICE book {b['id']}: action {d.get('action_id')} "
+                     f"type {t} thresholds {d.get('thresholds')}. "
+                     f"Rebuild ./agent on sdk-go v0.7.10 or later.")
+        if (d.get("action_id") or "").endswith("_v2"):
+            print(f"  NOTE book {b['id']} is {d['action_id']}: only a record stamped in "
+                  f"[T - {d.get('tolerance')}s, T] counts, and with none by "
+                  f"T + {d.get('window')}s every share is refunded 50c")
         p = (N.cdf((hi - cur) if hi is not None else 9e9) -
              N.cdf((lo - cur) if lo is not None else -9e9)) * 100
         tob = q(f"""SELECT MAX(ABS(price)) FILTER (WHERE price<0 AND outcome)     AS bid,

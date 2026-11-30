@@ -194,10 +194,18 @@ def main():
                 reported.add(key)
                 books = ladder(*key)
                 winners = [b["id"] for b in books if b["winning_outcome"]]
-                if len(winners) != 1:
+                if all(b["settled"] and b["winning_outcome"] is None for b in books):
+                    log("SETTLED", f"ladder settled INVALID: no record in its window, "
+                                   f"every share refunded 50c")
+                elif len(winners) != 1:
                     log("WARNING", f"ladder settling {datetime.fromtimestamp(p['settle_time'], timezone.utc):%Y-%m-%d %H:%M UTC} "
                                    f"has {len(winners)} winning books ({winners}). Exactly one is correct.")
-            if p["price"] == 0:
+            if p["price"] >= 0 and book["winning_outcome"] is None:
+                # INVALID: held and listed shares alike are refunded 50c.
+                log("SETTLED", f"INVALID, {gone} {side} shares refunded ${gone * 0.50:.2f}. "
+                               f"{describe(p['query_id'])[0]}")
+            elif p["price"] >= 0:
+                # Listed asks are paid at settlement exactly like holdings.
                 won = book["winning_outcome"] == p["outcome"]
                 pay = gone * 0.98 if won else 0.0
                 log("SETTLED", f"{'WON' if won else 'LOST'} {gone} {side} shares, pays ${pay:.2f}. "

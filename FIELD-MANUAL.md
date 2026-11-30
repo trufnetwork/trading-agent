@@ -283,6 +283,9 @@ queries combined. The column names are honest but incomplete.
 | `stream_id` identifies a stream | only with `data_provider`, the key is **composite** |
 | any order event is a fill | only events with a **counterparty** |
 | `created_at` dates a print | the **latest revision**, the digest deletes earlier rows |
+| `action_id` names the rule | one of **two versions**: each action has a `_v2`, match by prefix |
+| `value_in_range` bounds | inclusive `[min, max]` on the old action, **`[min, max)`** on `_v2` |
+| settled with `winning_outcome` NULL | an **INVALID refund**, 50c a share, never a NO win |
 
 **What to do.** Check the defining migration before aggregating anything new.
 When a conclusion rests on a timestamp, ask what rewrites it.
@@ -332,9 +335,31 @@ numbers.
 
 **What it means.** Resolution fell through to the `get_record` fallback, which
 returns the last known value regardless of the window. The market still settles.
+A `_v2` market has no fallback, see the next section.
 
 **What to do.** Treat it as a data gap rather than a settlement fault. `edge.py`
 reports how many recent settlements had no print in window.
+
+## Every V2 band looks certain
+
+**What you see.** A model prices every band of a ladder at or near 100%, or a
+script fails on a book it read fine yesterday.
+
+**What it means.** The books use a `_v2` action and the helper cannot read it.
+A build on sdk-go before v0.7.10 decodes every `_v2` book as type `unknown` with
+no thresholds. Code that treats a missing bound as an open tail then counts the
+band as true for any value.
+
+**Confirm it.** `./agent/agent decode <hex>` prints `"type":"unknown"`, or
+`agent/go.mod` pins sdk-go below v0.7.10.
+
+**What to do.** Rebuild the helper on v0.7.10 or later. The scripts refuse a
+book whose type or bounds they cannot read, and so should any code built on
+them.
+
+**How a `_v2` book resolves.** Only the newest print stamped in `[T - tolerance,
+T]` counts, and a range is `[min, max)`. With no print there by block time
+`T + W`, the book settles INVALID and every share pays 50c.
 
 ## A publisher changed its schedule
 

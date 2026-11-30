@@ -54,12 +54,21 @@ def band(components_hex):
     if r.returncode != 0:
         return None
     d = json.loads(r.stdout)
-    th = [float(x) for x in d["thresholds"]]
-    if d["type"] == "below":
+    # An open tail is an empty string (V2 ranges and change ladders).
+    th = [None if str(x).strip() == "" else float(x) for x in d["thresholds"]]
+    if d["type"] == "below" and th:
         return f"below {th[0]:g}"
-    if d["type"] == "above":
+    if d["type"] == "above" and th:
         return f"above {th[0]:g}"
-    return f"{th[0]:g}-{th[1]:g}"
+    if len(th) == 2 and th != [None, None]:
+        lo, hi = th
+        close = ")" if d["type"] in ("range", "change_between") else "]"
+        if lo is None:
+            return f"below {hi:g}"
+        if hi is None:
+            return f"from {lo:g}"
+        return f"[{lo:g}-{hi:g}{close}"
+    return f"? {d.get('action_id')}"
 
 
 def main():
@@ -112,7 +121,13 @@ def main():
         kind = "holding" if p["price"] == 0 else ("open buy" if p["price"] < 0 else "open sell")
         b = band(p["comp"]) or "?"
         when = datetime.fromtimestamp(p["settle_time"], timezone.utc).strftime("%m-%d %H:%M UTC")
-        if p["price"] < 0:
+        if p["settled"] and p["winning_outcome"] is None and p["price"] >= 0:
+            # INVALID (V2, no record in the window): every share, held or
+            # listed, is refunded 50c. Never a NO win.
+            v = p["amount"] * 0.50
+            held_val += v
+            mark = "50c ref"
+        elif p["price"] < 0:
             # collateral locked in a resting bid, refunded on cancel or fill
             v = p["amount"] * abs(p["price"]) / 100.0
             locked += v
