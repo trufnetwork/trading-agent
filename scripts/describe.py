@@ -102,14 +102,22 @@ def question(components_hex):
     if r.returncode != 0:
         return None
     d = json.loads(r.stdout)
-    th = [_num(x) for x in d["thresholds"]]
-    if d["type"] == "between":
+    # An open tail is an empty string (value_in_range_v2, index change).
+    th = [None if str(x).strip() == "" else _num(x) for x in d["thresholds"]]
+    unit = "change" if (d.get("action_id") or "").startswith("index_change_in_range") else "value"
+    if d["type"] == "between" and len(th) == 2:
         return f"value between {th[0]} and {th[1]}"
-    if d["type"] == "above":
+    if d["type"] in ("range", "change_between") and len(th) == 2 and th != [None, None]:
+        if th[0] is None:
+            return f"{unit} below {th[1]}"
+        if th[1] is None:
+            return f"{unit} at or above {th[0]}"
+        return f"{unit} from {th[0]} up to but not including {th[1]}"
+    if d["type"] == "above" and th:
         return f"value above {th[0]}"
-    if d["type"] == "below":
+    if d["type"] == "below" and th:
         return f"value below {th[0]}"
-    return f"{d['type']} {' '.join(th)}"
+    return None
 
 
 def describe(book):
@@ -140,7 +148,9 @@ def describe(book):
                        AND pe.event_time <= {int(row['settle_time'])}
                      ORDER BY pe.event_time DESC LIMIT 1""")
         v = f", value on chain at settle time {_num(val[0]['v'])}" if val else ""
-        won = "paid YES" if row["winning_outcome"] else "paid NO"
+        # NULL is INVALID (V2, no record in the window): every share paid 50c.
+        won = ("INVALID, every share refunded 50c" if row["winning_outcome"] is None
+               else "paid YES" if row["winning_outcome"] else "paid NO")
         at = datetime.fromtimestamp(int(row["settled_at"]), timezone.utc) if row["settled_at"] else None
         when = (f"settled {settle:%Y-%m-%d %H:%M UTC}, {won}{v}"
                 + (f", paid out at {at:%H:%M:%S UTC}" if at else ""))

@@ -292,7 +292,12 @@ Strike bands are encoded in an ABI blob that only the SDK decodes, so the
 analysis scripts need this binary. `keygen` writes `agent/agent.key` at mode
 0600.
 
-**Check:** `scripts/status.sh` shows the binary built and the key present.
+The binary must be built on sdk-go v0.7.10 or later. Older builds decode the
+new market actions (the `_v2` ones, see [Two kinds of market](#two-kinds-of-market))
+as `"type":"unknown"` with no thresholds.
+
+**Check:** `scripts/status.sh` shows the binary built and the key present, and
+`grep trufnetwork/sdk-go agent/go.mod` shows v0.7.10 or later.
 
 **Show:** run `scripts/status.sh`. On a new phase it tells you how to hand the
 `scripts/onboard.sh --md` block to the person before acting.
@@ -343,6 +348,28 @@ scripts/edge.py <order-book-id>        # should I bet, which book, what price
 the book and your capital, and reports settlement exposure. Read its
 `SETTLEMENT MECHANICS` block before committing, because a ladder can settle with
 two winners or none.
+
+**Never trade a book you cannot decode.** If `./agent/agent decode` prints
+`"type":"unknown"` or empty thresholds, stop. A band guessed there reads as
+certain.
+
+### Two kinds of market
+
+Every market question has an old action and a new `_v2` one. They settle
+differently, so read `action_id` before pricing.
+
+| | Old: `value_in_range`, `price_above_threshold`, `price_below_threshold` | New: the same names ending `_v2` |
+|---|---|---|
+| Range bounds | `[min, max]`, both inclusive | `[min, max)`, max is outside. An empty bound is an open tail |
+| Value read | newest print before T, however old | newest print stamped in `[T - tolerance, T]` only |
+| No print | waits, collateral stays locked | INVALID from block time `T + W`: every share pays **50c** |
+
+T, the window W and the tolerance are in the decoded output as `timestamp`,
+`window` and `tolerance`. A `_v2` book is decided only once a print stamped
+inside its tolerance window is on chain. A later print does not count.
+
+Match action names by prefix. `index_change_in_range` and
+`index_change_in_range_v2` both resolve on a percent change, not on the value.
 
 ```bash
 ./agent/agent buy <maa> <order-book> <yes|no> <price-cents> <shares>
@@ -404,6 +431,13 @@ number line, so two winners or none means the ladder attested against two
 different values and settlement is wrong, whatever your own book says. Tell the
 person what happened and what it cost, as something that can occur, not as a
 bug.
+
+**A settled book with `winning_outcome` empty (NULL) is a refund, not a NO
+win.** Only `_v2` books settle this way, when no print landed in the window.
+Every share, YES or NO, held or listed, was paid 50c with no fee.
+
+Open bids were returned. A whole ladder with NULL winners is a correct INVALID
+settlement.
 
 A worked example from this protocol's own first trade. The ladder settled at
 20:20:00 through 20:20:05, one book per second, which is the serialised

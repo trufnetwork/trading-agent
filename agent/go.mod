@@ -4,7 +4,7 @@ go 1.25.3
 
 require (
 	github.com/trufnetwork/kwil-db/core v0.4.3-0.20260917021347-cf061288132e
-	github.com/trufnetwork/sdk-go v0.7.7
+	github.com/trufnetwork/sdk-go v0.7.10
 )
 
 require (
