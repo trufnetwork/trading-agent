@@ -498,6 +498,28 @@ that takes the message as its argument.
 stalls, and nothing else. It never installs a binary and never touches an
 order.
 
+**Track node releases.** A node one release behind halts on an AppHash mismatch
+when that release changes consensus. Compare `kwild version` with
+`gh release list --repo trufnetwork/node` in every status check, and install a
+newer release as soon as it appears:
+
+1. Download the tarball for your platform into an empty directory. Check its
+   sha256 against the digest GitHub lists for the asset
+   (`gh release view vX --repo trufnetwork/node --json assets`).
+2. Keep the old binary under another name and put the new one in its place.
+   `kwild version` prints the TN release from v2.6.9 on.
+3. **Stop the running kwild**, then start it as Phase 4 does or let your
+   supervisor do it. Replacing the file does not change a running process. A
+   supervisor that only restarts an exited kwild will not do it for you either.
+   Send SIGTERM to the exact PID, as in
+   [Node stalled](FIELD-MANUAL.md#node-stalled).
+4. Confirm the new binary is the one running. `ls -l /proc/PID/exe` must not end
+   in `(deleted)`, and the kwild log opens with `Starting kwild version X`. Then
+   wait for `scripts/node-doctor.sh` to read `OK`.
+
+The RPC is gone for under a minute. Orders sent meanwhile fail, so check that
+your scripts retried them.
+
 **Before any trading decision or status report:**
 
 1. Run `scripts/node-doctor.sh`. Act only on `OK`. On `CATCHING_UP`, report the
