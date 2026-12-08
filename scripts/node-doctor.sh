@@ -231,14 +231,15 @@ case $V in
     if [ $(( $(date +%s) - ${rs:-0} )) -ge 600 ]; then restart_kwild
     else note "NO_PEERS: restarted under 10 min ago, waiting"; fi ;;
   APPHASH)
-    # A TN build reports the kwil-db version, not the TN release, so the two
-    # are shown side by side with dates instead of being compared.
+    # From v2.6.9 on, kwild reports the TN release. An older build reports the
+    # kwil-db version (0.10.x), which cannot be compared with a release, so the
+    # file date is shown beside the latest release's date as well.
     have=$("$KWILD" version --output json 2>/dev/null | grep -oE '"version": *"[^"]+"' | cut -d'"' -f4)
     built=$(date -r "$KWILD" '+%F' 2>/dev/null)
     rel=$(curl -s -m 15 https://api.github.com/repos/trufnetwork/node/releases/latest)
     want=$(printf '%s' "$rel" | grep -oE '"tag_name": *"[^"]+"' | cut -d'"' -f4)
     wdate=$(printf '%s' "$rel" | grep -oE '"published_at": *"[^"]+"' | cut -d'"' -f4 | cut -c1-10)
-    note "APPHASH: binary ${KWILD:-kwild (not on PATH)} reports kwil-db ${have:-?}, file dated ${built:-?}. Latest TN release ${want:-?}, published ${wdate:-?}. If the binary predates that release, install it (FIELD-MANUAL.md 'Node stalled'). Not automatic." ;;
+    note "APPHASH: binary ${KWILD:-kwild (not on PATH)} reports version ${have:-?}, file dated ${built:-?}. Latest TN release ${want:-?}, published ${wdate:-?}. A version of 0.x is the kwil-db library's, from a build before v2.6.9. If the binary is older than that release, install it (RUNBOOK.md 'Track node releases'). Not automatic." ;;
   *) note "$V: no automatic fix. Read the end of $LOGF." ;;
 esac
 exit 1
