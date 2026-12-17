@@ -643,9 +643,14 @@ pool it pays into when it wins.
 
 - Orders must be **paired**: buy one outcome + sell the other, at prices summing
   to **100c**, same size.
-- Scored by **spread tightness** (tiers), **liquidity-hours** (duration on the
-  book), and **size** above the minimum.
-- Sampled **per block** while the market is live; paid atomically at settlement.
+- **Both kinds of pair** are needed, one selling YES and one selling NO. A wallet
+  with only one kind scores zero.
+- Both legs rest strictly inside a window of 3c to 5c around the midpoint. A
+  midpoint at or beyond 10c or 90c scores nobody.
+- Sampled **every 50 blocks** while the market is live, and paid at settlement.
+
+The full rules, with links to the code, are in
+[09-lp-opportunity.md](09-lp-opportunity.md#how-the-chain-scores-liquidity).
 
 ---
 
