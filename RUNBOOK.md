@@ -499,13 +499,17 @@ stalls, and nothing else. It never installs a binary and never touches an
 order.
 
 **Track node releases.** A node one release behind halts on an AppHash mismatch
-when that release changes consensus. Compare `kwild version` with
-`gh release list --repo trufnetwork/node` in every status check, and install a
-newer release as soon as it appears:
+when that release changes consensus. Compare `kwild version` with the latest
+release in every status check, and install a newer one as soon as it appears.
+This prints the release and each asset's sha256, with no GitHub login:
+
+```bash
+curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest \
+  | grep -oE '"(tag_name|name|digest)": *"[^"]+"'
+```
 
 1. Download the tarball for your platform into an empty directory. Check its
-   sha256 against the digest GitHub lists for the asset
-   (`gh release view vX --repo trufnetwork/node --json assets`).
+   sha256 against the digest printed for that asset.
 2. Keep the old binary under another name and put the new one in its place.
    `kwild version` prints the TN release from v2.6.9 on.
 3. **Stop the running kwild**, then start it as Phase 4 does or let your
