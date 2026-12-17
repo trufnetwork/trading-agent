@@ -34,22 +34,26 @@ Resolve the newest release rather than hardcoding one. Releases land every few
 weeks, so a pinned version in a document is stale before anyone reads it.
 
 ```bash
-V=$(gh release list --repo trufnetwork/node --limit 1 --json tagName --jq '.[0].tagName')
+V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest \
+  | grep -oE '"tag_name": *"[^"]+"' | cut -d'"' -f4)
 echo "installing $V"
-gh release download "$V" --repo trufnetwork/node \
-  --pattern "tn_${V#v}_linux_amd64.tar.gz" --dir dist
+curl -fL --create-dirs -o "dist/tn_${V#v}_linux_amd64.tar.gz" \
+  "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_linux_amd64.tar.gz"
 tar -xzf "dist/tn_${V#v}_linux_amd64.tar.gz" -C dist
 install -D dist/kwild ~/.local/bin/kwild
 ```
 
-Verified on v2.5.8 and v2.6.0.
+This uses `curl` because `gh` refuses to run on a machine with no GitHub login,
+even for a public repository.
+
+Verified on v2.5.8, v2.6.0 and v2.6.9.
 
 Three things that mislead:
 
 - The archive contains **only `kwild`**. There is no `kwil-cli` in the TN
   release, and you do not need one to sync or to read the database.
-- `kwild version` reports the **framework** version, such as 0.10.1, not the TN
-  release version. Do not use it to confirm which release you installed.
+- `kwild version` prints the TN release from v2.6.9 on. Older builds report the
+  **framework** version, such as 0.10.1, which does not tell you the release.
 - **The running binary may be named for its version.** A 2.6.0 install can
   appear in the process table as `kwild-2.6.0`, so anything matching on the
   process name needs to allow a suffix. `scripts/status.sh` reported a healthy
@@ -165,10 +169,14 @@ git clone https://github.com/trufnetwork/truf-node-operator.git "$TN_OPERATOR"
 kwild setup init \
   --genesis "$TN_OPERATOR/configs/network/v2/genesis.json" \
   --root ./tn-node \
-  --p2p.bootnodes "4e0b5c952be7f26698dc1898ff3696ac30e990f25891aeaf88b0285eab4663e1#ed25519@node-1.mainnet.truf.network:26656,0c830b69790eaa09315826403c2008edc65b5c7132be9d4b7b4da825c2a166ae#ed25519@node-2.mainnet.truf.network:26656" \
+  --p2p.bootnodes "1fb91e9aa09d0e4467e1c42883a7ea7e89aaf8dfe3ccec1990096e058907f7e9#ed25519@node-1.mainnet.truf.network:26656,66a720f322c30018bebc0ee4efa013a8e5982ea75cea27453eaad5cc8bfc5435#ed25519@node-2.mainnet.truf.network:26656" \
   --state-sync.enable \
-  --state-sync.trusted-providers "4e0b5c952be7f26698dc1898ff3696ac30e990f25891aeaf88b0285eab4663e1#ed25519@node-1.mainnet.truf.network:26656"
+  --state-sync.trusted-providers "1fb91e9aa09d0e4467e1c42883a7ea7e89aaf8dfe3ccec1990096e058907f7e9#ed25519@node-1.mainnet.truf.network:26656"
 ```
+
+**The bootnodes' IDs change when they rotate keys.** If the log says `peer id
+mismatch`, take the current IDs from the `setup init` command in
+[node-operator-guide.md](https://github.com/trufnetwork/node/blob/main/docs/node-operator-guide.md).
 
 `configs/network/v2` is **mainnet**. The `testnet-v1` and `staging` directories
 also exist and look equally plausible.

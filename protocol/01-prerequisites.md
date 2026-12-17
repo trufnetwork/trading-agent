@@ -22,17 +22,18 @@ release download: it is reproducible, needs no Go toolchain, and pins an exact
 version.
 
 ```bash
-gh release list --repo trufnetwork/node --limit 5
-gh release download v2.5.8 --repo trufnetwork/node \
-  --pattern "tn_2.5.8_linux_amd64.tar.gz" --dir dist
-tar -xzf dist/tn_2.5.8_linux_amd64.tar.gz -C dist
+V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest \
+  | grep -oE '"tag_name": *"[^"]+"' | cut -d'"' -f4)
+curl -fL --create-dirs -o "dist/tn_${V#v}_linux_amd64.tar.gz" \
+  "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_linux_amd64.tar.gz"
+tar -xzf "dist/tn_${V#v}_linux_amd64.tar.gz" -C dist
 install -D dist/kwild ~/.local/bin/kwild
 ```
 
 Verify:
 
 ```bash
-kwild version   # => Version: 0.10.1, go1.25.3, linux/amd64
+kwild version   # => Version: 2.6.9, go1.25.3, linux/amd64
 ```
 
 ### Gotchas found
@@ -40,8 +41,8 @@ kwild version   # => Version: 0.10.1, go1.25.3, linux/amd64
 - The archive contains **only `kwild`**. There is no `kwil-cli` in the TN
   release; it ships from the `trufnetwork/kwil-db` repo instead. Not needed for
   syncing or for reading the DB.
-- `kwild version` reports the **framework** version (0.10.1), not the TN release
-  version (2.5.8). Don't use it to confirm which TN release you have.
+- `kwild version` prints the TN release from v2.6.9 on. Older builds report the
+  **framework** version (0.10.1), which does not tell you the release.
 - The guide says `sudo mv kwild /usr/local/bin/`. `~/.local/bin` works without
   sudo and is already on PATH on this machine.
 
