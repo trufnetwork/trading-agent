@@ -89,7 +89,8 @@ One command per action the rule allows, and nothing else exists.
   is cancelled, or the market settles.
 - **sell** lists shares the wallet already holds. Nothing is locked.
 - **split** mints pairs for $1.00 each, keeps the YES and lists the NO at
-  `100 - price`. This is how a maker quotes both sides.
+  `100 - price`. That is one ask, not a two-sided quote. See
+  [Quoting for LP rewards](#quoting-for-lp-rewards).
 - **cancel** removes one resting order. Name it by side, kind, and the price
   it was placed at. A cancelled buy refunds its USDC, a cancelled sell returns
   the shares to holdings. The chain stores a buy at a negative price, and the
@@ -127,6 +128,35 @@ tx, err := actions.ExecuteAgentAction(ctx, types.MAAExecuteInput{
 
 **Never read the agent key into the conversation.** It is mode 0600 and
 gitignored, and the tooling signs with it without printing it.
+
+## Quoting for LP rewards
+
+Rewards need **four orders from one wallet, all for the same number of shares**.
+With the midpoint at 50c, this quotes 10 shares 1c away from it:
+
+```bash
+./agent/agent split <maa> <order-book> 49 10      # mint 10 pairs, NO ask at 51c
+./agent/agent sell  <maa> <order-book> yes 51 10
+./agent/agent buy   <maa> <order-book> no  49 10
+./agent/agent buy   <maa> <order-book> yes 49 10
+```
+
+This locks about $20. Before placing them:
+
+- **Check the midpoint**, the average of the best YES bid and lowest YES ask. At
+  or beyond 10c or 90c nothing is scored.
+- **Keep every order strictly inside the window.** It is 5c for a midpoint of 36c
+  to 64c, 4c from 21c or up to 79c, and 3c from 11c or up to 89c.
+- **Confirm all four are resting.** With one missing, or one partly filled, the
+  wallet scores zero. Check `main.ob_rewards` after the next block height
+  divisible by 50.
+
+A fill leaves you holding one side. Cancel the other three or quote again, and
+do not leave quotes resting through a print. These orders are an exception to
+resting every share at 99c, for as long as the quote is up.
+
+The rules and the code behind them are in
+[09-lp-opportunity.md](../../protocol/09-lp-opportunity.md#how-the-chain-scores-liquidity).
 
 ## Portfolio
 
